@@ -1,0 +1,456 @@
+/*
+ * Eira design tokens.
+ *
+ * Import after Tailwind:
+ *   @import "tailwindcss";
+ *   @import "@eira/ui/eira.css";
+ *
+ * Three layers:
+ *   1. Semantic colour variables (:root / .dark) — what themes override.
+ *   2. Motion tokens (:root) — durations and easings; durations collapse under reduced motion.
+ *   3. @theme inline — maps colours and radii into Tailwind utilities (bg-primary, rounded-lg, …).
+ *
+ * This file is also the source of the `@eira/theme` registry item (scripts/build-theme.mjs).
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(0.99 0.002 262);
+  --foreground: oklch(0.2 0.02 262);
+  --surface: oklch(1 0 0);
+  --surface-foreground: oklch(0.2 0.02 262);
+  --muted: oklch(0.96 0.006 262);
+  --muted-foreground: oklch(0.5 0.02 262);
+  --border: oklch(0.91 0.008 262);
+  --input: oklch(0.88 0.01 262);
+  --ring: oklch(0.58 0.2 262);
+
+  /* Azulejo blue — Eira's signature hue. */
+  --primary: oklch(0.52 0.2 262);
+  --primary-foreground: oklch(0.99 0.005 262);
+  --secondary: oklch(0.94 0.02 262);
+  --secondary-foreground: oklch(0.3 0.08 262);
+  --accent: oklch(0.95 0.015 262);
+  --accent-foreground: oklch(0.25 0.06 262);
+  --destructive: oklch(0.58 0.22 25);
+  --destructive-foreground: oklch(0.99 0.01 25);
+
+  /* Chart series: the primary, then steps round the hue wheel at alternating lightness. */
+  --chart-1: oklch(0.52 0.2 262);
+  --chart-2: oklch(0.7 0.2 52);
+  --chart-3: oklch(0.6 0.2 322);
+  --chart-4: oklch(0.76 0.2 112);
+  --chart-5: oklch(0.48 0.2 202);
+
+  /* Motion. Plain variables (not Tailwind theme values) so they never shadow Tailwind's
+   * own ease-* defaults. Use them as `duration-(--duration-fast) ease-(--ease-spring)`.
+   * `spring` and `bounce` approximate physical springs with CSS linear(), so CSS-only
+   * interactions share the feel of the Motion springs in lib/motion.ts. */
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+  --duration-slow: 360ms;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-emphasized: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: linear(
+    0,
+    0.06 2.4%,
+    0.231 5.2%,
+    0.495 8.6%,
+    0.761 12.6%,
+    0.927 16.6%,
+    1.022 21%,
+    1.054 24.6%,
+    1.059 28.2%,
+    1.044 33%,
+    1.012 41.6%,
+    0.998 50.8%,
+    0.996 60%,
+    1
+  );
+  --ease-bounce: linear(
+    0,
+    0.035 2.1%,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.077 20.4%,
+    1.149 24.3%,
+    1.163 27%,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1
+  );
+}
+
+.dark {
+  --background: oklch(0.16 0.015 262);
+  --foreground: oklch(0.96 0.006 262);
+  --surface: oklch(0.2 0.018 262);
+  --surface-foreground: oklch(0.96 0.006 262);
+  --muted: oklch(0.25 0.018 262);
+  --muted-foreground: oklch(0.7 0.02 262);
+  --border: oklch(0.3 0.02 262);
+  --input: oklch(0.34 0.02 262);
+  --ring: oklch(0.68 0.17 262);
+
+  --primary: oklch(0.66 0.17 262);
+  --primary-foreground: oklch(0.15 0.03 262);
+  --secondary: oklch(0.28 0.04 262);
+  --secondary-foreground: oklch(0.92 0.03 262);
+  --accent: oklch(0.27 0.03 262);
+  --accent-foreground: oklch(0.94 0.02 262);
+  --destructive: oklch(0.65 0.2 25);
+  --destructive-foreground: oklch(0.15 0.03 25);
+
+  --chart-1: oklch(0.66 0.17 262);
+  --chart-2: oklch(0.78 0.18 52);
+  --chart-3: oklch(0.7 0.18 322);
+  --chart-4: oklch(0.84 0.18 112);
+  --chart-5: oklch(0.6 0.18 202);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms;
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/*
+ * Plain CSS uses the tokens themselves, such as var(--border), never var(--color-border): those are
+ * worked out once on :root, so inside a nested theme (a .dark section on a light page) they would
+ * keep the page's colours.
+ */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  /*
+   * Slim scrollbars: a 6px rounded thumb, inset from the edge, on a transparent track.
+   * Chromium and Safari use the ::-webkit-scrollbar parts below. Firefox has no such parts and
+   * gets the standard thin scrollbar instead; that rule must stay out of Chromium, where setting
+   * scrollbar-color or scrollbar-width would switch the ::-webkit-scrollbar styles off.
+   */
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+    background-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent) transparent;
+    }
+  }
+}
+
+/*
+ * Icon motion: icons move a little when the button, link or menu item around them is hovered or
+ * focused with the keyboard.
+ *
+ * Lucide icons get a motion that suits them from their class name (lucide-arrow-right nudges
+ * right, lucide-settings turns, lucide-bell wiggles); any other Lucide icon pops. Pick another
+ * with data-icon-motion on the icon, or on an element around it:
+ *   pop, nudge-right, nudge-left, nudge-up, nudge-down, nudge-up-right, turn, turn-back,
+ *   wiggle, none
+ * Other SVGs only move when they have a data-icon-motion attribute.
+ *
+ * Specificity does the ordering: the defaults use :where() (0), a data-icon-motion on an
+ * ancestor beats them (0,1,0), and one on the icon itself beats both (0,1,1).
+ */
+@layer base {
+  :where(.lucide, svg[data-icon-motion]) {
+    --eira-icon-transform: scale(1.15);
+    --eira-icon-animation: none;
+    transition: transform var(--duration-slow) var(--ease-spring);
+  }
+
+  :where(
+    .lucide-arrow-right,
+    .lucide-chevron-right,
+    .lucide-chevrons-right,
+    .lucide-move-right,
+    .lucide-arrow-right-to-line,
+    .lucide-log-in
+  ) {
+    --eira-icon-transform: translateX(2px);
+  }
+
+  :where(
+    .lucide-arrow-left,
+    .lucide-chevron-left,
+    .lucide-chevrons-left,
+    .lucide-move-left,
+    .lucide-log-out
+  ) {
+    --eira-icon-transform: translateX(-2px);
+  }
+
+  :where(
+    .lucide-arrow-up,
+    .lucide-chevron-up,
+    .lucide-chevrons-up,
+    .lucide-upload,
+    .lucide-arrow-up-to-line
+  ) {
+    --eira-icon-transform: translateY(-2px);
+  }
+
+  :where(
+    .lucide-arrow-down,
+    .lucide-chevron-down,
+    .lucide-chevrons-down,
+    .lucide-download,
+    .lucide-arrow-down-to-line
+  ) {
+    --eira-icon-transform: translateY(2px);
+  }
+
+  :where(.lucide-arrow-up-right, .lucide-external-link, .lucide-send, .lucide-move-up-right) {
+    --eira-icon-transform: translate(1.5px, -1.5px);
+  }
+
+  :where(
+    .lucide-settings,
+    .lucide-settings-2,
+    .lucide-cog,
+    .lucide-rotate-cw,
+    .lucide-refresh-cw,
+    .lucide-sun,
+    .lucide-plus,
+    .lucide-x
+  ) {
+    --eira-icon-transform: rotate(90deg);
+  }
+
+  :where(.lucide-rotate-ccw, .lucide-refresh-ccw, .lucide-undo, .lucide-undo-2, .lucide-history) {
+    --eira-icon-transform: rotate(-90deg);
+  }
+
+  :where(
+    .lucide-bell,
+    .lucide-bell-ring,
+    .lucide-trash,
+    .lucide-moon,
+    .lucide-alarm-clock,
+    .lucide-hand
+  ) {
+    --eira-icon-transform: none;
+    --eira-icon-animation: eira-icon-wiggle;
+  }
+
+  /* Swing bells from the top, like a bell. */
+  :where(.lucide-bell, .lucide-bell-ring) {
+    transform-origin: 50% 15%;
+  }
+
+  /* Spinners already move. */
+  :where(.lucide-loader, .lucide-loader-circle, .lucide-loader-pinwheel, .animate-spin) {
+    --eira-icon-transform: none;
+  }
+
+  /* Overrides on an element around the icon… */
+  [data-icon-motion="pop"] :where(svg) {
+    --eira-icon-transform: scale(1.15);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="nudge-right"] :where(svg) {
+    --eira-icon-transform: translateX(2px);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="nudge-left"] :where(svg) {
+    --eira-icon-transform: translateX(-2px);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="nudge-up"] :where(svg) {
+    --eira-icon-transform: translateY(-2px);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="nudge-down"] :where(svg) {
+    --eira-icon-transform: translateY(2px);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="nudge-up-right"] :where(svg) {
+    --eira-icon-transform: translate(1.5px, -1.5px);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="turn"] :where(svg) {
+    --eira-icon-transform: rotate(90deg);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="turn-back"] :where(svg) {
+    --eira-icon-transform: rotate(-90deg);
+    --eira-icon-animation: none;
+  }
+  [data-icon-motion="wiggle"] :where(svg) {
+    --eira-icon-transform: none;
+    --eira-icon-animation: eira-icon-wiggle;
+  }
+  [data-icon-motion="none"] :where(svg) {
+    --eira-icon-transform: none;
+    --eira-icon-animation: none;
+  }
+
+  /* …and on the icon itself, which wins. */
+  svg[data-icon-motion="pop"] {
+    --eira-icon-transform: scale(1.15);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="nudge-right"] {
+    --eira-icon-transform: translateX(2px);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="nudge-left"] {
+    --eira-icon-transform: translateX(-2px);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="nudge-up"] {
+    --eira-icon-transform: translateY(-2px);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="nudge-down"] {
+    --eira-icon-transform: translateY(2px);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="nudge-up-right"] {
+    --eira-icon-transform: translate(1.5px, -1.5px);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="turn"] {
+    --eira-icon-transform: rotate(90deg);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="turn-back"] {
+    --eira-icon-transform: rotate(-90deg);
+    --eira-icon-animation: none;
+  }
+  svg[data-icon-motion="wiggle"] {
+    --eira-icon-transform: none;
+    --eira-icon-animation: eira-icon-wiggle;
+  }
+  svg[data-icon-motion="none"] {
+    --eira-icon-transform: none;
+    --eira-icon-animation: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(
+        a[href],
+        button,
+        summary,
+        [role="button"],
+        [role="link"],
+        [role="menuitem"],
+        [role="tab"],
+        [role="option"]
+      ):not(:disabled, [aria-disabled="true"]):focus-visible
+      :is(.lucide, svg[data-icon-motion]) {
+      transform: var(--eira-icon-transform);
+      animation: var(--eira-icon-animation) calc(var(--duration-slow) * 1.6) var(--ease-smooth);
+    }
+
+    /* Hover only where there is a real pointer, so taps don't leave icons stuck mid-move. */
+    @media (hover: hover) {
+      :is(
+          a[href],
+          button,
+          summary,
+          [role="button"],
+          [role="link"],
+          [role="menuitem"],
+          [role="tab"],
+          [role="option"]
+        ):not(:disabled, [aria-disabled="true"]):hover
+        :is(.lucide, svg[data-icon-motion]) {
+        transform: var(--eira-icon-transform);
+        animation: var(--eira-icon-animation) calc(var(--duration-slow) * 1.6) var(--ease-smooth);
+      }
+    }
+  }
+
+  /* Inside the layer so the shadcn CLI keeps it with these rules instead of moving it into @theme,
+     where Tailwind drops keyframes that no animate-* utility uses. */
+  @keyframes eira-icon-wiggle {
+    0%,
+    100% {
+      transform: rotate(0deg);
+    }
+    20% {
+      transform: rotate(-14deg);
+    }
+    40% {
+      transform: rotate(11deg);
+    }
+    60% {
+      transform: rotate(-7deg);
+    }
+    80% {
+      transform: rotate(3deg);
+    }
+  }
+}
