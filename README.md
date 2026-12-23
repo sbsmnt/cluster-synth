@@ -1,145 +1,116 @@
-# Cluster for the web
+![Cluster: melodic wavetable synth for the browser](docs/banner.png)
 
-The Cluster synth voice from Cobalt v1.3.0 (b5c9af6) with a melodic sequencer, in the browser.
+# Cluster
 
-    npm ci
-    npm run dev        # http://localhost:8123
-    npm run build      # static files in dist/, to serve over https or localhost
-    npm test           # melody, sequencer, clock and export checks
-    npm run compare    # voice.js against the C++ (needs clang++ and the Cobalt repo;
-                       # set COBALT=<path> if it is not in ~/Developer/Bluebox-CFW/cobalt)
+Cluster is a melodic synth and sequencer that runs in your browser. Generate a melody in any key and scale, shape its sound, smear it with spectral effects, then export the result as loops, note samples or a Tonverk instrument. The voice is a port of the Cluster synth from Cobalt, a mod for the 1010music bluebox.
 
-## Sequencer
+**Version 0.2** · [Quick start](#quick-start) · [Features](#features) · [Guide](docs/GUIDE.md) · [Development](#development) · [Credits and license](#credits-and-license)
 
-- Four patterns of 16 to 64 steps, with swing, undo and copy between patterns.
-- The generator writes over genre rhythms (IDM, Techno, EBM, Industrial, Acid, Electro,
-  Drum & bass, Breakcore, Ambient) in the chosen key and scale. Until you edit the result,
-  changing Style, Density, Motion, Variation or Range reshapes the same idea. **Generate** starts a new one.
-  The info button beside each setting explains it.
-- Notes are stored as scale degrees. Changing key transposes; changing scale moves every
-  pattern to the nearest notes of the new scale.
-- Each note has velocity, length, repeats and locks for Timbre, Harm, Morph and Cutoff.
-- Harm right of centre stacks natural minor intervals on every note, so it can add
-  tones outside the chosen scale. That is how the original engine works.
+![The Cluster sequencer and voice, playing a pattern](docs/screenshot.png)
 
-| Control | Action |
-| --- | --- |
-| `Space` | Play or stop |
-| `Cmd`/`Ctrl` + `Z` | Undo, or redo with `Shift` |
-| Click a cell | Add or remove a note |
-| Drag a note | Move it, or copy with `Alt` |
-| Drag its right edge | Change its length |
-| `Shift`-click | Accent |
-| Right-click or hold | Note details and locks |
+## Quick start
 
-## MIDI clock
+1. With Node 22.12+ or 24 installed, start the app:
 
-**Connect MIDI**, then choose a direction under **Clock**. It needs Web MIDI, which Safari does not have.
+   ```bash
+   git clone https://github.com/sbsmnt/cluster-synth.git
+   cd cluster-synth
+   npm ci
+   npm run dev
+   ```
 
-- **Follow** a device: turn on its clock and transport output, then press Play on it. Start, Stop,
-  Continue and Song Position work. If the clock stops for 800 ms, playback stops.
-- **Send to** a device: turn on its clock and transport input, then press Play here. The clock is timed
-  to the sound you hear and stays straight under swing.
-- Notes from **Notes in** play the synth in every mode. The page never forwards a clock it receives.
+2. Open <http://localhost:8123> in a current desktop browser.
+3. Turn your volume down, then press **Play** to hear the first pattern.
+4. Choose a **Style** and press **Generate** for a new melody. Click the grid to add or remove notes.
 
-## Effects
+| Control                  | Action                         |
+| ------------------------ | ------------------------------ |
+| `Space`                  | Play or stop                   |
+| `Cmd`/`Ctrl` + `Z`       | Undo, or redo with `Shift`     |
+| `A`–`K`                  | Play notes                     |
+| `Z` / `X`                | Change the keyboard's octave   |
+| Click a cell             | Add or remove a note           |
+| Drag a note              | Move it, or copy with `Alt`    |
+| Drag a note's right edge | Change its length              |
+| `Shift`-click a note     | Accent                         |
+| Right-click or hold      | Velocity, repeats and locks    |
+| Double-click a knob      | Reset                          |
 
-**Flux** is Cobalt's spectral blur, which smears notes into a wash. Blur sets its length, and at full holds it.
-Wander drifts and then scatters it, Tone and Level shape it, and Mix (not on the device) balances it with the voice.
+## Features
 
-**Delay** follows it: a tape echo, free or in sync with the tempo, with the saturation, filters and drift of Cobalt's Tape mode.
+**Sequencing**
 
-**Reverb** comes last: Cobalt's Gazer, with a Decay of its own (1 to 40 s) instead of one tied to Size.
+- Four patterns per project, each 16, 32, 48 or 64 steps long, with swing
+- A melody generator that stays in your key and scale, with IDM, Techno, EBM, Industrial, Acid, Electro, Drum & bass, Breakcore and Ambient styles
+- Velocity, length, repeats and parameter locks on individual notes
+- Key and scale changes that carry every pattern along
+- Undo and redo, and copy between patterns
 
-Pattern WAVs include the effects, in stereo when Ping-pong or Reverb is on, unless you turn Stereo off. Sample packs and
-Tonverk instruments have a switch for them, off at first. Tonverk instruments are always mono.
+**Sound**
 
-## Projects
+- The Cobalt Cluster voice, with Timbre, Harm, Morph and Seed controls
+- A resonant filter, an envelope and two LFOs that can follow the tempo
+- A live waveform display, an on-screen keyboard and MIDI note input
 
-**Projects** in the header keeps your sessions: four patterns, sound, key, tempo and generator settings.
+**Effects**
 
-- **Save** adds a project under its name. If that name exists, the button reads **Update** and replaces it.
-- **This browser** keeps projects on this device; clearing site data deletes them. **Folder** keeps them as
-  `.cluster.json` files, which needs Chrome or Edge. Other browsers can read a folder but not save to it.
-- Before you load a project or start a **New** one, it offers to save unsaved changes. You can also go back
-  to the previous session until you dismiss the notice or reload.
-- **Open file** loads a single project file, such as one saved from Export.
+- **Flux**, a spectral blur that smears notes into a wash and can hold it
+- **Delay**, a tape echo with tempo sync, drive, drift and ping-pong
+- **Reverb**, Cobalt's modulated Gazer, from rooms to endless spaces
 
-The session you are working on is always kept in this browser too, saved or not.
+![The Flux, Delay and Reverb controls](docs/effects.png)
 
-## Export
+**Export and sync**
 
-- **Pattern WAV**: one pattern, all that have notes in a row, or a ZIP with a separate file for each. Mono, 48 kHz, 16 or 24-bit. By default it
-  loops exactly, with ringing notes carried over the start. The other option plays once and lets the end ring.
-  Normalized to −1 dBFS by default, with one gain for all files; turn it off to keep the live level.
-- **Sample pack**: a ZIP with one WAV per note, for the notes in your patterns or the whole scale, and
-  optionally one for each different set of locks.
-- **Tonverk**: the current sound as a multi-sampled instrument for the Elektron Tonverk. A ZIP with a folder
-  holding an `.elmulti` map and one mono WAV every 3, 6 or 12 semitones from C1 to C8. Looped by default; the
-  loop starts after Attack and the modulation envelope and holds whole LFO cycles where they fit. Elektron has not
-  published the format: this follows instruments known to load, and has not been tried on a device.
-- **Project file**: patterns, sound and generator settings. Load it again from Projects.
+- Pattern WAVs that loop exactly, together or as separate files, in 16 or 24-bit
+- Sample packs with one WAV per note
+- Multi-sampled instruments for the Elektron Tonverk
+- Projects saved in the browser, in a folder or as files
+- MIDI clock and transport sync, as leader or follower
 
-## Appearance
+The [guide](docs/GUIDE.md) covers each of these in detail.
 
-The gear in the header sets the tint, from nine presets or any hue, and the aurora behind the title:
-Curtain, Drift, Horizon or Off. It is remembered in this browser and kept out of project files.
+## Browser support
 
-## Code
+The app needs to be served from localhost or HTTPS. MIDI needs a browser with Web MIDI, which Safari does not have. Saving projects to a folder needs Chrome or Edge.
 
-- `src/voice.js`: the DSP. `src/sequencer.js`: the clock, run inside `src/worklet.js`.
-- `src/melody.js`: scales, genre styles and the generator. To add a style, add an entry to `STYLES`.
-- `src/sync.js`: MIDI devices and clock. `src/follower.js` reads an incoming clock, as in Rytvek.
-- `src/render.js`: WAV and sample pack exports, made with the same voice and sequencer.
-- `src/effects.js`: the chain of effects. `src/flux.js` and `src/gazer.js` are ports of Cobalt's `spectral_freeze.h` and
-  `shoegaze.h`. `src/delay.js` is new, since Cobalt only extends the bluebox's own delay.
-- `src/tonverk.js`: the Tonverk instrument export.
-- `src/storage.js`: saved projects, in the browser or a folder. `src/projects.jsx`: their window.
-- `src/song.js`: saved state and undo. `src/note-grid.jsx`: the note grid, modelled on Eira's `StepSequencer`.
-- `src/components/ui`, `src/lib`, `src/styles/eira.css`: unmodified copies from Eira. The theme is in `src/app.css`.
-- `src/tables.js`: generated by `python3 tools/extract_tables.py <cobalt dir>`.
+Clearing site data deletes projects saved in the browser. Use **Export → Save project file** to keep a copy of your work.
 
-## Accuracy
+## Development
 
-`voice.js` matches the C++ sample for sample when that is built without fused
-multiply-adds, as the test does. The device build does use them, so its rounding
-differs slightly: inaudible at clean and moderate Timbre, while at heavy Timbre
-settings the oscillator feedback is chaotic and the waveforms drift apart. It
-has not been compared with a recording from a bluebox.
+| Command           | Purpose                                                  |
+| ----------------- | -------------------------------------------------------- |
+| `npm run dev`     | Start the development server                             |
+| `npm test`        | Run the melody, timing, effect, project and export tests |
+| `npm run build`   | Build static files into `dist`                           |
+| `npm run preview` | Serve the build on port 8123                             |
+| `npm run compare` | Compare the ports with Cobalt's original code            |
 
-The app and its exports use the voice's `soft` mode, which departs from the device to avoid clicks: an
-interrupted note fades out completely before the next one starts, 3.3 ms later, changes in loudness are
-smoothed, and each note starts at its own Cutoff. The oscillators and the filter are the same. `new ClusterVoice()` without it is the exact port.
+`npm run compare` needs clang and the Cobalt source. Set `COBALT` to its path if it is not in `~/Developer/Bluebox-CFW/cobalt`.
 
-`flux.js` follows the C code to about -90 dB. Now and then two spectral peaks are so alike that rounding decides
-between them, and the difference briefly reaches about -45 dB. `gazer.js` stays below
--75 dB. `npm run compare` checks both.
+The guide has a [code map](docs/GUIDE.md#code-map) and notes on the [accuracy](docs/GUIDE.md#accuracy) of the ports.
 
-## Licence
+## Credits and license
 
-Eira is MIT (EIRA-LICENSE). Space Grotesk and IBM Plex Mono are OFL 1.1. The logo uses
-[Wipeout HD Fury](https://fontstruct.com/fontstructions/show/208353) by floor-3013, CC BY-SA 3.0, unchanged (WIPEOUT-FONT-NOTICE.md).
+Cluster is licensed under [GPL-3.0-only](LICENSE), as Cobalt is. Components under other licenses are listed below.
 
-GPL-3.0, as Cobalt (see LICENSE). The pitch and sine tables, and the pitch
-conversion ported with them, come from Mutable Instruments stmlib and Plaits,
-Copyright Emilie Gillet, under the MIT licence:
+This is an unofficial, independent project. It is not affiliated with or approved by 1010music or Elektron.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+<details>
+<summary>What comes from Cobalt</summary>
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+- The Cluster voice, from version 1.3.0 (`b5c9af6`). It matches the original sample for sample in tests. The app uses a mode that also removes clicks between notes.
+- Flux, from `spectral_freeze.h`, and Reverb, from `shoegaze.h`.
+- The saturation, filters and drift of Delay follow Cobalt's Tape mode. The delay itself is new.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+None of it has been compared with a recording from a bluebox.
 
+</details>
 
+| Component                                                                          | Use                                     | License                                      |
+| ---------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------- |
+| Mutable Instruments stmlib and Plaits                                              | Pitch and sine tables, pitch conversion | [MIT](MUTABLE-INSTRUMENTS-LICENSE)           |
+| Eira UI                                                                            | Interface components, tokens and motion | [MIT](EIRA-LICENSE)                          |
+| [Wipeout HD Fury](https://fontstruct.com/fontstructions/show/208353) by floor-3013 | Logo and banner                         | [CC BY-SA 3.0](WIPEOUT-FONT-NOTICE.md)       |
+| Space Grotesk                                                                      | Interface text                          | [OFL 1.1](Space-Grotesk-LICENSE)             |
+| IBM Plex Mono                                                                      | Numeric readouts                        | [OFL 1.1](IBM-Plex-LICENSE)                  |
