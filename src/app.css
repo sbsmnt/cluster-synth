@@ -118,6 +118,10 @@ h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
 /* Voice */
 .oscillators { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: center; margin-bottom: 18px; }
 .scope { width: 100%; height: 150px; color: var(--primary); background: linear-gradient(var(--border), var(--border)) 0 50% / 100% 1px no-repeat, var(--well); }
+.effect { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; } .effect[data-off] :is(.knobs, .picks) { opacity: 0.5; }
+.effect + .effect { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 16px; } .effect > .check { width: 84px; } .effect .picks { margin: 0; }
+/* A long value must not wrap and move the panel. */
+.param { white-space: nowrap; }
 .knobs { display: flex; flex-wrap: wrap; gap: 10px 6px; } .param { width: 76px; } .big .param { width: 104px; }
 .modules { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 32px; }
 .modules > div { border-top: 1px solid var(--border); padding-top: 14px; }

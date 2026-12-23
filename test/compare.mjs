@@ -5,6 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Flux } from '../src/flux.js';
+import { Gazer } from '../src/gazer.js';
 import { ClusterVoice, PARAMS } from '../src/voice.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -75,6 +77,42 @@ try {
     const silent = peak === 0;
     if (bad >= 0 || silent) { failed++; console.log(`FAIL ${name}: ${silent ? 'silent' : `first difference at ${bad}, max ${worst}`}`); }
     else if (!name.startsWith('fuzz')) console.log(`ok   ${name} (peak ${peak.toFixed(3)})`);
+  }
+  // Flux: close rather than exact. Where two peaks tie, rounding picks one.
+  const fluxBin = join(dir, 'flux');
+  execFileSync('clang', ['-O2', '-w', '-I' + join(cobalt, 'src'), join(here, 'reference_flux.c'), '-o', fluxBin], { stdio: 'inherit' });
+  const source = new ClusterVoice(), input = new Float32Array(8 * SEC * 32);
+  for (let b = 0; b < 8 * SEC; b++) {
+    if (b % 300 === 100 && b < 5 * SEC) source.midi(0x90, 40 + (b * 7) % 29, 100);
+    if (b === 5 * SEC) source.midi(0xb0, 123, 0);
+    input.set(source.render(), b * 32);
+  }
+  for (const [name, set] of Object.entries({ default: [500, 0, 750, 475], short: [0, 0, 500, 475], dark: [600, 0, 0, 475], bright: [800, 0, 1000, 1000], wander: [500, 300, 750, 475], scatter: [600, 900, 750, 475], hold: [1000, 0, 500, 475] })) {
+    const raw = execFileSync(fluxBin, { input: Buffer.concat([Buffer.from(Int32Array.from(set).buffer), Buffer.from(input.buffer)]), maxBuffer: 1 << 28 });
+    const ref = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), flux = new Flux(), out = new Float32Array(32);
+    [flux.blur, flux.wander, flux.tone, flux.level] = set;
+    let error = 0, power = 0;
+    for (let i = 0; i < ref.length; i += 32) {
+      flux.process(input.subarray(i, i + 32), out);
+      for (let j = 0; j < 32; j++) { error += (out[j] - ref[i + j]) ** 2; power += ref[i + j] ** 2; }
+    }
+    const level = 10 * Math.log10((error + 1e-20) / (power + 1e-10)), fine = level < -40 && (power > 0 || name === 'hold');
+    if (!fine) failed++;
+    console.log(`${fine ? 'ok  ' : 'FAIL'} flux ${name}: ${level.toFixed(0)} dB from the original`);
+  }
+  const gazerBin = join(dir, 'gazer'), stereo = new Float32Array(input.length * 2);
+  execFileSync('clang', ['-O2', '-w', '-I' + join(cobalt, 'src'), join(here, 'reference_gazer.c'), '-o', gazerBin], { stdio: 'inherit' });
+  for (let i = 0; i < input.length; i += 32) for (let j = 0; j < 32; j++) { stereo[i * 2 + j] = input[i + j]; stereo[i * 2 + 32 + j] = 0.7 * input[i + 31 - j]; }
+  for (const [name, set] of Object.entries({ default: [350, 600, 750, 250, 200, 5500, 120], clean: [0, 0, 750, 0, 200, 16000, 20], huge: [0, 1000, 1000, 1000, 2000, 5500, 120], fuzz: [1000, 300, 200, 400, 700, 3000, 400] })) {
+    const raw = execFileSync(gazerBin, { input: Buffer.concat([Buffer.from(Int32Array.from(set).buffer), Buffer.from(stereo.buffer)]), maxBuffer: 1 << 28 });
+    const ref = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), gazer = new Gazer(), out = stereo.slice();
+    [gazer.saturate, gazer.size, gazer.diffusion, gazer.mod, gazer.rate, gazer.highCut, gazer.lowCut] = set;
+    for (let i = 0; i < out.length; i += 64) gazer.process(out.subarray(i, i + 32), out.subarray(i + 32, i + 64));
+    let error = 0, power = 0;
+    for (let i = 0; i < ref.length; i++) { error += (out[i] - ref[i]) ** 2; power += ref[i] ** 2; }
+    const level = 10 * Math.log10((error + 1e-20) / power), fine = level < -70;
+    if (!fine) failed++;
+    console.log(`${fine ? 'ok  ' : 'FAIL'} gazer ${name}: ${level.toFixed(0)} dB from the original`);
   }
 } finally { rmSync(dir, { recursive: true, force: true }); }
 const n = Object.keys(scenarios).length;

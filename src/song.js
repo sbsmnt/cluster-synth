@@ -1,5 +1,6 @@
 // The saved state: sound parameters, four patterns with their key, and generator settings.
 import { useCallback, useState } from "react";
+import { FX } from "./effects.js";
 import { PARAMS } from "./voice.js";
 import { LOCKABLE } from "./sequencer.js";
 import { SCALES, STYLES, generate, generatorDefaults, topDegree } from "./melody.js";
@@ -8,7 +9,8 @@ export const SLOTS = ["A", "B", "C", "D"];
 export const LENGTHS = [16, 32, 48, 64];
 const KEY = "cluster-web-2";
 
-export const defaultParams = () => Object.fromEntries(Object.entries(PARAMS).map(([id, d]) => [id, d.def]));
+const ALL = { ...PARAMS, ...FX };
+export const defaultParams = () => Object.fromEntries(Object.entries(ALL).map(([id, d]) => [id, d.def]));
 const empty = (length) => Array(length).fill(null);
 
 function defaults() {
@@ -38,7 +40,7 @@ const validSong = (song) =>
 function restore(saved) {
   const start = defaults();
   if (typeof saved?.title === "string") start.title = saved.title.slice(0, 40);
-  for (const [id, d] of Object.entries(PARAMS)) if (int(saved?.params?.[id], d.min, d.max)) start.params[id] = saved.params[id];
+  for (const [id, d] of Object.entries(ALL)) if (int(saved?.params?.[id], d.min, d.max)) start.params[id] = saved.params[id];
   start.params.drone = 0; // never start sounding by itself
   const { song, gen } = saved ?? {};
   if (validSong(song)) start.song = song;

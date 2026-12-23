@@ -4,7 +4,12 @@ import { Knob } from "@/components/ui/knob";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PARAMS } from "./voice.js";
+import { delaySeconds } from "./delay.js";
+import { FX } from "./effects.js";
+import { blurTime } from "./flux.js";
+import { PARAMS as VOICE } from "./voice.js";
+
+const PARAMS = { ...VOICE, ...FX };
 
 export const DESTINATIONS = ["Off", "Timbre", "Harm", "Morph", "Cutoff"];
 export const SHAPES = ["Triangle", "Sine", "Square", "Random"];
@@ -12,6 +17,8 @@ export const SYNCS = ["Free", "1/64", "1/32", "1/16", "1/8 T", "1/16 D", "1/8", 
 const STACKS = ["Unison", "Seconds", "Thirds", "Fourths", "Fifths"];
 
 const ms = (v) => (v < 1000 ? `${v} ms` : `${(v / 1000).toFixed(2)} s`);
+const hertz = (v) => (v < 1000 ? `${v} Hz` : `${(v / 1000).toFixed(1)} kHz`);
+const lowCut = (v) => (v <= 20 ? "Off" : hertz(v));
 const percent = (v) => `${Math.round(v / 10)}%`;
 const signed = (v, digits, unit) => `${v > 0 ? "+" : ""}${v.toFixed(digits)}${unit}`;
 const rate = (sync) => (v, params) => (params[sync] ? SYNCS[params[sync]] : `${(v / 1000).toFixed(2)} Hz`);
@@ -22,7 +29,7 @@ export const INFO = {
   seed: { label: "Seed", text: (v) => String(v + 1) },
   attack: { label: "Attack", text: ms },
   release: { label: "Release", text: ms },
-  cutoff: { label: "Cutoff", text: (v) => (v < 1000 ? `${v} Hz` : `${(v / 1000).toFixed(1)} kHz`) },
+  cutoff: { label: "Cutoff", text: hertz },
   reso: { label: "Reso", step: 5, text: percent },
   gain: { label: "Gain", bipolar: true, step: 100, text: (v) => signed(v / 1000, 1, " dB") },
   envAmount: { label: "Amount", bipolar: true, text: (v) => signed(v, 0, "%") },
@@ -32,6 +39,25 @@ export const INFO = {
   lfoAmount: { label: "Amount", step: 5, text: percent },
   lfo2Rate: { label: "Speed", text: rate("lfo2Sync") },
   lfo2Amount: { label: "Amount", step: 5, text: percent },
+  fluxBlur: { label: "Blur", step: 5, text: (v) => (v >= 1000 ? "Hold" : ms(Math.round(blurTime(v) * 1000))) },
+  fluxWander: { label: "Wander", step: 5, text: (v) => (!v ? "Still" : v <= 500 ? `±${Math.round(v / 10)} ct` : `Cloud ${Math.round(v / 5 - 100)}%`) },
+  fluxTone: { label: "Tone", bipolar: true, step: 5, text: (v) => signed((v - 500) / 5, 0, "%") },
+  fluxLevel: { label: "Level", step: 5, text: (v) => (v ? signed(20 * Math.log10(v / 500), 1, " dB") : "Off") },
+  fluxMix: { label: "Mix", step: 5, text: percent },
+  delayTime: { label: "Time", text: (v, params) => ms(Math.round(delaySeconds(params, params.bpm) * 1000)) },
+  delayFeedback: { label: "Repeats", step: 5, text: percent },
+  delayDrive: { label: "Drive", step: 5, text: percent },
+  delayDrift: { label: "Drift", step: 5, text: percent },
+  delayLowCut: { label: "Low cut", text: lowCut },
+  delayHighCut: { label: "High cut", text: hertz },
+  delayMix: { label: "Mix", step: 5, text: percent },
+  reverbDecay: { label: "Decay", text: (v) => `${(v / 1000).toFixed(1)} s` },
+  reverbSize: { label: "Size", step: 5, text: percent },
+  reverbMotion: { label: "Motion", step: 5, text: percent },
+  reverbFuzz: { label: "Fuzz", step: 5, text: percent },
+  reverbLowCut: { label: "Low cut", text: lowCut },
+  reverbHighCut: { label: "High cut", text: hertz },
+  reverbMix: { label: "Mix", step: 5, text: percent },
 };
 
 // Knob travel. Times, cutoff and rates turn logarithmically, as the device's encoders do.
@@ -45,7 +71,7 @@ export function toValue(id, position) {
   return Math.round((min + curve) * ((max + curve) / (min + curve)) ** (position / TRAVEL) - curve);
 }
 
-export function ParamKnob({ id, params, set, size = "md" }) {
+export function ParamKnob({ id, params, set, size = "md", disabled }) {
   const { min, max, def, curve } = PARAMS[id], { label, bipolar, step = 1, text } = INFO[id];
   const value = params[id], curved = curve !== undefined;
   // Several positions can round to one value, so the knob keeps its own place.
@@ -55,6 +81,7 @@ export function ParamKnob({ id, params, set, size = "md" }) {
     <Knob
       label={label}
       size={size}
+      disabled={disabled}
       bipolar={bipolar}
       className="param"
       {...(curved

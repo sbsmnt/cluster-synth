@@ -22,6 +22,7 @@ import { ProjectsDialog } from "./projects.jsx";
 import { NoteGrid } from "./note-grid.jsx";
 import { Scope } from "./scope.jsx";
 import { LENGTHS, SLOTS, defaultParams, load, resize, save, useSong, withSteps } from "./song.js";
+import { PARAMS } from "./voice.js";
 import { StepDetails } from "./step-details.jsx";
 import { Sync } from "./sync.js";
 
@@ -37,6 +38,21 @@ const HELP = {
   variation: ["How much later bars differ from the first. At 0% each bar repeats it, apart from a possible change to the last note.",
     "It needs 32 steps or more, since 16 steps are a single bar."],
   range: ["How far above the root note the melody can reach. The Octave setting at the top moves everything up or down."],
+  flux: ["Smears the notes into a moving wash, like a reverb made of the sound itself. It covers 150 Hz to 16 kHz, so the bass stays clear.",
+    "Blur: how long the smear lasts. At full it holds the current wash and ignores new notes, until you turn it down or switch Flux off.",
+    "Wander: first lets the pitch drift, then past the middle (Cloud) scatters the sound.",
+    "Tone: darker or brighter. Level: loudness of the wash.",
+    "Mix: the voice alone on the left, both in the middle, the wash alone on the right."],
+  delay: ["A tape echo. It follows Flux, so it also repeats the wash.",
+    "Sync locks the time to the tempo. Choose Free to set it with Time.",
+    "Repeats: how many echoes follow. Drive saturates each one, and Low cut and High cut thin or darken each one a little more.",
+    "Drift: unsteady tape speed, which bends the pitch. Ping-pong bounces the echoes between left and right.",
+    "Mix: only the voice on the left, both in the middle, only the echoes on the right."],
+  reverb: ["Cobalt's Gazer reverb, last in the chain. It can be a room or a huge moving space.",
+    "Decay: how long it rings. Size: how large the space sounds.",
+    "Motion: slow pitch movement in the tail. Fuzz: distorts the sound before it enters the reverb.",
+    "Low cut and High cut: keep bass or treble out of it.",
+    "Mix: only the voice on the left, both in the middle, only the reverb on the right."],
   tempo: ["When on, choosing a style or pressing Generate also sets the tempo typical of that style. Turn it off to keep your own.",
     "While following a MIDI clock, the clock decides the tempo."],
 };
@@ -46,6 +62,18 @@ function Amount({ label, help, value, set }) {
     <div className="amount">
       <Explained name={label} help={help}><span>{label}</span></Explained><output>{value}%</output>
       <Slider aria-label={label} value={[value]} formatValue={(v) => `${v}%`} onValueChange={([v]) => set(v)} />
+    </div>
+  );
+}
+
+function Effect({ name, help, on, set, children }) {
+  return (
+    <div className="effect" role="group" aria-label={name} data-off={on ? undefined : ""}>
+      <Field className="pick check">
+        <Explained name={name} help={help}><FieldLabel>{name}</FieldLabel></Explained>
+        <Switch checked={!!on} onCheckedChange={(next) => set(next ? 1 : 0)} />
+      </Field>
+      {children}
     </div>
   );
 }
@@ -245,7 +273,7 @@ function App() {
         <div className="bar">
           <h2>Voice</h2>
           <div className="actions">
-            <Button size="sm" variant="ghost" onClick={() => setParams((p) => ({ ...defaultParams(), bpm: p.bpm }))}><RotateCcw />Reset sound</Button>
+            <Button size="sm" variant="ghost" onClick={() => setParams((p) => ({ ...p, ...Object.fromEntries(Object.entries(defaultParams()).filter(([id]) => id in PARAMS && id !== "bpm")) }))}><RotateCcw />Reset sound</Button>
           </div>
         </div>
         <div className="oscillators">
@@ -261,6 +289,26 @@ function App() {
           <div><h3>LFO 2</h3><div className="knobs">{knobs(["lfo2Rate", "lfo2Amount"])}</div>
             <div className="picks">{pick("lfo2Dest", "Target", DESTINATIONS)}{pick("lfo2Shape", "Shape", SHAPES)}{pick("lfo2Sync", "Sync", SYNCS)}</div></div>
         </div>
+      </section>
+
+      <section className="panel" aria-label="Effects">
+        <div className="bar"><h2>Effects</h2></div>
+        <Effect name="Flux" help={HELP.flux} on={params.fluxOn} set={(on) => set("fluxOn", on)}>
+          <div className="knobs">{knobs(["fluxBlur", "fluxWander", "fluxTone", "fluxLevel", "fluxMix"])}</div>
+        </Effect>
+        <Effect name="Delay" help={HELP.delay} on={params.delayOn} set={(on) => set("delayOn", on)}>
+          <div className="knobs">
+            <ParamKnob id="delayTime" params={params} set={set} disabled={params.delaySync > 0} />
+            {knobs(["delayFeedback", "delayDrive", "delayDrift", "delayLowCut", "delayHighCut", "delayMix"])}
+          </div>
+          <div className="picks">
+            {pick("delaySync", "Sync", SYNCS)}
+            <Field className="pick check"><FieldLabel>Ping-pong</FieldLabel><Switch checked={!!params.delayPing} onCheckedChange={(on) => set("delayPing", on ? 1 : 0)} /></Field>
+          </div>
+        </Effect>
+        <Effect name="Reverb" help={HELP.reverb} on={params.reverbOn} set={(on) => set("reverbOn", on)}>
+          <div className="knobs">{knobs(["reverbDecay", "reverbSize", "reverbMotion", "reverbFuzz", "reverbLowCut", "reverbHighCut", "reverbMix"])}</div>
+        </Effect>
       </section>
 
       <Keyboard audio={audio} midiLit={midiLit} inScale={(note) => scale.includes((note - song.root + 144) % 12)}>

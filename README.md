@@ -42,6 +42,18 @@ The Cluster synth voice from Cobalt v1.3.0 (b5c9af6) with a melodic sequencer, i
   to the sound you hear and stays straight under swing.
 - Notes from **Notes in** play the synth in every mode. The page never forwards a clock it receives.
 
+## Effects
+
+**Flux** is Cobalt's spectral blur, which smears notes into a wash. Blur sets its length, and at full holds it.
+Wander drifts and then scatters it, Tone and Level shape it, and Mix (not on the device) balances it with the voice.
+
+**Delay** follows it: a tape echo, free or in sync with the tempo, with the saturation, filters and drift of Cobalt's Tape mode.
+
+**Reverb** comes last: Cobalt's Gazer, with a Decay of its own (1 to 40 s) instead of one tied to Size.
+
+Pattern WAVs include the effects, in stereo when Ping-pong or Reverb is on, unless you turn Stereo off. Sample packs and
+Tonverk instruments have a switch for them, off at first. Tonverk instruments are always mono.
+
 ## Projects
 
 **Projects** in the header keeps your sessions: four patterns, sound, key, tempo and generator settings.
@@ -79,6 +91,8 @@ Curtain, Drift, Horizon or Off. It is remembered in this browser and kept out of
 - `src/melody.js`: scales, genre styles and the generator. To add a style, add an entry to `STYLES`.
 - `src/sync.js`: MIDI devices and clock. `src/follower.js` reads an incoming clock, as in Rytvek.
 - `src/render.js`: WAV and sample pack exports, made with the same voice and sequencer.
+- `src/effects.js`: the chain of effects. `src/flux.js` and `src/gazer.js` are ports of Cobalt's `spectral_freeze.h` and
+  `shoegaze.h`. `src/delay.js` is new, since Cobalt only extends the bluebox's own delay.
 - `src/tonverk.js`: the Tonverk instrument export.
 - `src/storage.js`: saved projects, in the browser or a folder. `src/projects.jsx`: their window.
 - `src/song.js`: saved state and undo. `src/note-grid.jsx`: the note grid, modelled on Eira's `StepSequencer`.
@@ -96,6 +110,10 @@ has not been compared with a recording from a bluebox.
 The app and its exports use the voice's `soft` mode, which departs from the device to avoid clicks: an
 interrupted note fades out completely before the next one starts, 3.3 ms later, changes in loudness are
 smoothed, and each note starts at its own Cutoff. The oscillators and the filter are the same. `new ClusterVoice()` without it is the exact port.
+
+`flux.js` follows the C code to about -90 dB. Now and then two spectral peaks are so alike that rounding decides
+between them, and the difference briefly reaches about -45 dB. `gazer.js` stays below
+-75 dB. `npm run compare` checks both.
 
 ## Licence
 
