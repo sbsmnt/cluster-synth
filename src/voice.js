@@ -187,8 +187,20 @@ function lfoValue(phase, shape, random) {
   return phase < 0.25 ? p4 : phase < 0.75 ? f(2 - p4) : f(p4 - 4);
 }
 
+// The device fades an interrupted note in 1 ms, and changes its loudness at once. Both click.
+// A soft voice lets the old note fade completely before anything about the new one is heard,
+// and rounds off every change in loudness.
+const FADE = 5; // blocks, 3.3 ms
+const ROUND = 1 - Math.exp(-1 / (0.4 * 48)); // two smoothing stages of 0.4 ms
+const QUIET = 1e-5;
+
 export class ClusterVoice {
-  constructor() {
+  /** Without `soft` the output matches the device bit for bit. */
+  constructor({ soft = false } = {}) {
+    this.soft = soft;
+    this.fade = 0; // blocks until a waiting note starts
+    this.level = this.level1 = 0; // smoothed loudness
+    this.heardNote = 60; this.heardVelocity = 0;
     this.p = Object.fromEntries(Object.entries(PARAMS).map(([k, d]) => [k, d.def]));
     this.engine = new ClusterEngine(1);
     this.out = new Float32Array(BLOCK);
@@ -220,6 +232,7 @@ export class ClusterVoice {
   #clear(immediate) {
     this.down.fill(0); this.order.length = 0;
     this.sustain = this.trigger = this.panic = false;
+    if (immediate && this.soft) { this.envelope = this.fade = 0; return; } // the smoothing ends the sound
     if (immediate) { this.envelope = this.modEnvelope = this.f1 = this.f2 = this.retrigger = 0; this.modAttacking = false; }
   }
   #remove(note) { const i = this.order.indexOf(note); if (i >= 0) this.order.splice(i, 1); }
@@ -242,7 +255,11 @@ export class ClusterVoice {
       this.down[note] = value | 128;
       this.order.push(note); this.#select();
       this.trigger = true;
-      this.retrigger = this.envelope > 0 ? 48 : 0; // 1 ms fade before the new attack
+      if (!this.soft) this.retrigger = this.envelope > 0 ? 48 : 0; // 1 ms fade before the new attack
+      else if (!this.fade) {
+        if (this.level > 1e-3) this.fade = FADE;
+        else this.envelope = 0;
+      }
     } else if (status === 0x80 || status === 0x90) {
       this.down[note] &= 127;
       if (!this.sustain) this.#remove(note);
@@ -301,11 +318,15 @@ export class ClusterVoice {
     this.lfo2Phase = ph;
   }
 
+  /** Nothing is sounding or about to. */
+  get silent() { return !this.order.length && !this.fade && this.envelope === 0 && this.level < QUIET; }
+
   // Renders one 32-frame block into this.out (mono).
   render() {
     const p = this.p, out = this.out, drone = p.drone !== 0 && !this.panic;
     const held = this.order.length > 0 || drone;
-    if (!held && this.envelope === 0) {
+    if (!held && this.envelope === 0 && !(this.soft && (this.fade || this.level >= QUIET))) {
+      this.level = this.level1 = 0;
       this.#modulate(BLOCK, false);
       this.f1 = this.f2 = 0; this.cutoff = p.cutoff;
       out.fill(0);
@@ -323,11 +344,17 @@ export class ClusterVoice {
 
   #renderActive(p, out, held, drone) {
     const release = f(1 / (48 * p.release)), attack = f(1 / (48 * p.attack));
-    const { g: G, h: H, k: K, mod } = this;
+    const { g: G, h: H, k: K, mod, soft } = this;
+    const fading = soft && this.fade > 0;
+    // A note starts at its own cutoff instead of sliding there from the last one.
+    if (soft && !fading && held && this.envelope === 0) this.cutoff = p.cutoff;
+    if (!fading) { this.heardNote = this.note; this.heardVelocity = this.velocity; }
     // The firmware renders each 32-frame block as 24 + 8.
     for (let at = 0, sub = 0; at < BLOCK; at += SUB, sub++) {
       const size = Math.min(SUB, BLOCK - at);
-      this.#modulate(size, this.trigger && !at);
+      const [m0, m1, m2, m3] = mod;
+      this.#modulate(size, this.trigger && !at && !fading);
+      if (fading) { mod[0] = m0; mod[1] = m1; mod[2] = m2; mod[3] = m3; } // the old note keeps its sound
       const previous = this.cutoff;
       this.cutoff = f(previous + f(f(mod[3] - previous) * f(size / 384)));
       if (at && this.cutoff === previous) { G[1] = G[0]; H[1] = H[0]; K[1] = K[0]; }
@@ -338,9 +365,10 @@ export class ClusterVoice {
         G[sub] = g; K[sub] = k;
         H[sub] = f(1 / f(f(1 + f(k * g)) + f(g * g)));
       }
-      this.engine.render(f(this.note + this.bend), mod[1], mod[0], mod[2], out, at, size);
+      this.engine.render(f((soft ? this.heardNote : this.note) + this.bend), mod[1], mod[0], mod[2], out, at, size);
     }
-    this.trigger = false;
+    if (!fading) this.trigger = false;
+    if (soft) return this.#shapeSoftly(out, held, fading, drone, attack, release);
     const vel = drone ? 1 : f(this.velocity * INV127);
     let { envelope, f1, f2, retrigger } = this;
     for (let i = 0; i < BLOCK; i++) {
@@ -356,5 +384,25 @@ export class ClusterVoice {
       out[i] = bounded(lp) * f(f(0.25 * envelope) * vel);
     }
     this.envelope = envelope; this.f1 = f1; this.f2 = f2; this.retrigger = retrigger;
+  }
+
+  // The same filter and envelope, with the loudness smoothed.
+  #shapeSoftly(out, held, fading, drone, attack, release) {
+    const { g: G, h: H, k: K } = this, vel = drone ? 1 : this.heardVelocity / 127;
+    let { envelope, f1, f2, level, level1 } = this;
+    for (let i = 0; i < BLOCK; i++) {
+      const sub = i < SUB ? 0 : 1, g = G[sub], h = H[sub], k = K[sub] + g;
+      if (!fading) envelope = held ? Math.min(1, envelope + attack) : Math.max(0, envelope - release);
+      level1 += ((fading ? 0 : envelope * vel) - level1) * ROUND;
+      level += (level1 - level) * ROUND;
+      const hp = (bounded(out[i]) - k * f1 - f2) * h;
+      const bp = g * hp + f1;
+      f1 = g * hp + bp;
+      const lp = g * bp + f2;
+      f2 = g * bp + lp;
+      out[i] = bounded(lp) * 0.25 * level;
+    }
+    if (fading && !--this.fade) envelope = 0;
+    this.envelope = envelope; this.f1 = f1; this.f2 = f2; this.level = level; this.level1 = level1;
   }
 }

@@ -63,6 +63,16 @@ export function readProject(text) {
   if (data?.app !== "cluster-web" || data.version !== 1 || !data.params || !validSong(data.song)) throw new Error("Not a Cluster project.");
   return restore(data);
 }
+/** An empty project: four blank patterns and the default sound. */
+export function blankProject(title) {
+  const start = defaults();
+  return { ...start, title, song: { ...start.song, slots: SLOTS.map(() => ({ steps: empty(16) })) } };
+}
+// The pattern on screen and a held drone are not worth saving, so they do not count.
+const content = ({ params, song, gen }) => JSON.stringify([{ ...params, drone: 0 }, { ...song, slot: 0 }, gen]);
+export const sameContent = (a, b) => content(a) === content(b);
+/** Nothing in it was made by the user. */
+export const isUntouched = (project) => [defaults(), blankProject("")].some((p) => sameContent(p, project));
 export function save(state) {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));

@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Info } from "lucide-react";
 import { Knob } from "@/components/ui/knob";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PARAMS } from "./voice.js";
 
@@ -67,11 +69,28 @@ export function ParamKnob({ id, params, set, size = "md" }) {
   );
 }
 
+/** A label with a button that explains the setting. Without `help` it is just the label. */
+export function Explained({ name, help, children }) {
+  if (!help) return children;
+  return (
+    <div className="explained">
+      {children}
+      <Popover>
+        <PopoverTrigger className="info" aria-label={`About ${name}`}><Info aria-hidden="true" /></PopoverTrigger>
+        <PopoverContent side="top" align="start" sideOffset={10} className="help" aria-label={`About ${name}`}>
+          <strong>{name}</strong>
+          {help.map((text) => <p key={text}>{text}</p>)}
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
 /** A labelled select. `options` are [value, label, description?] rows. */
-export function Pick({ label, value, options, onChange, className, disabled }) {
+export function Pick({ label, help, value, options, onChange, className, disabled }) {
   return (
     <Field className={"pick " + (className ?? "")}>
-      <FieldLabel>{label}</FieldLabel>
+      <Explained name={label} help={help}><FieldLabel>{label}</FieldLabel></Explained>
       <Select value={String(value)} onValueChange={(v) => v !== "" && onChange(v)} disabled={disabled}>
         <SelectTrigger size="sm"><SelectValue /></SelectTrigger>
         <SelectContent className="max-h-80">

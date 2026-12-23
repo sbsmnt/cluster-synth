@@ -5,7 +5,7 @@ export function Scope({ audio }) {
   const ref = useRef(null);
   useEffect(() => {
     const canvas = ref.current, pen = canvas.getContext("2d"), wave = new Float32Array(4096);
-    const color = getComputedStyle(canvas).color;
+    const style = getComputedStyle(canvas); // stays current when the tint changes
     let frame;
     const draw = () => {
       frame = requestAnimationFrame(draw);
@@ -20,7 +20,7 @@ export function Scope({ audio }) {
       if (from === 2048) from = 0;
       pen.beginPath();
       for (let x = 0; x <= w; x++) pen.lineTo(x, h / 2 - wave[from + Math.floor((x / w) * 2047)] * h * 1.2);
-      pen.strokeStyle = color;
+      pen.strokeStyle = style.color;
       pen.lineWidth = 1.5;
       pen.stroke();
     };

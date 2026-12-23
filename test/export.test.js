@@ -5,8 +5,9 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SCALES } from "../src/melody.js";
-import { bounce, inventory, patternWav, samplePack } from "../src/render.js";
+import { bounce, inventory, patternWav, patternWavs, samplePack } from "../src/render.js";
 import { load, projectFile, readProject } from "../src/song.js";
+import { PARAMS } from "../src/voice.js";
 import { wav } from "../src/wav.js";
 
 const scale = SCALES["Natural minor"];
@@ -51,6 +52,43 @@ test("patterns follow one another and a tail never outlasts 3 seconds", async ()
   assert.equal(Math.abs(audio.at(-1)), 0);
   assert.match(filename, /-AC-120bpm-Tail/);
   await assert.rejects(patternWav(project(rest(16)), scale, { slots: [0] }), /silent/);
+});
+test("separate patterns match single exports, share one gain and skip silent ones", async () => {
+  const p = project([step(0), ...rest(15)], rest(16), [step(4), ...rest(31)], [step(7), ...rest(63)]);
+  const unzip = (data) => {
+    const dir = mkdtempSync(join(tmpdir(), "cluster-"));
+    try {
+      writeFileSync(join(dir, "p.zip"), data);
+      execFileSync("unzip", ["-q", join(dir, "p.zip"), "-d", dir]);
+      return Object.fromEntries(readdirSync(join(dir, "Test-one")).sort().map((name) => [name, readFileSync(join(dir, "Test-one", name))]));
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+  for (const tail of [false, true]) {
+    const parts = [], result = await patternWavs(p, scale, { slots: [0, 1, 2, 3], tail, bits: 24, normalize: false, progress: (x) => parts.push(x) });
+    const files = unzip(result.data), end = tail ? "Tail" : "Loop";
+    assert.deepEqual([result.count, result.skipped, result.filename], [3, ["B"], `Test-one-Patterns-120bpm-${end}.zip`]);
+    assert.deepEqual(Object.keys(files), ["A", "C", "D"].map((x) => `Test-one-${x}-120bpm-${end}.wav`));
+    for (const slot of [0, 2, 3]) {
+      const one = await patternWav(p, scale, { slots: [slot], tail, bits: 24, normalize: false });
+      assert.ok(Buffer.from(one.data).equals(files[one.filename]));
+    }
+    assert.ok(parts.every((x, i) => x >= 0 && x <= 1 && (!i || x >= parts[i - 1])));
+  }
+  // Too loud: only the loudest reaches full scale.
+  const hot = project([step(0, { v: 127 }), ...rest(15)], [step(0, { v: 20 }), ...rest(15)]);
+  hot.params.gain = PARAMS.gain.max; hot.params.reso = 0;
+  const [a, b] = Object.values(unzip((await patternWavs(hot, scale, { slots: [0, 1], normalize: false })).data)).map((f) => loud(samples(f)));
+  const alone = loud(samples((await patternWav(hot, scale, { slots: [1], normalize: false })).data));
+  assert.ok(a > 0.99 && b < alone, `${a} ${b} ${alone}`);
+  // Normalized: the loudest reaches -1 dBFS and the others keep their distance to it.
+  const live = Object.values(unzip((await patternWavs(p, scale, { slots: [0, 2, 3], bits: 16, normalize: false })).data)).map((f) => loud(samples(f)));
+  const full = Object.values(unzip((await patternWavs(p, scale, { slots: [0, 2, 3], bits: 16 })).data)).map((f) => loud(samples(f)));
+  assert.ok(Math.abs(Math.max(...full) - 10 ** (-1 / 20)) < 0.0001);
+  full.forEach((x, i) => assert.ok(Math.abs(x / full[0] - live[i] / live[0]) < 0.001));
+  assert.ok(Math.abs(loud(samples((await patternWav(p, scale, { slots: [2] })).data)) - 10 ** (-1 / 20)) < 0.0001);
+  await assert.rejects(patternWavs(project(rest(16)), scale, { slots: [0] }), /silent/);
 });
 test("a pack holds each note and each distinct lock once, at the right pitch, in a valid ZIP", async () => {
   const p = project([step(0), step(0), step(1, { locks: { timbre: 100 } }), step(1, { locks: { timbre: 100 } }), step(2, { locks: { timbre: load().params.timbre } }), ...rest(11)]);

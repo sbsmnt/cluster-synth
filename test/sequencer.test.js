@@ -57,9 +57,14 @@ test("locks last until the next note and the panel value returns", () => {
   run({ steps, at: {
     100: (s, v) => { seen.locked = [v.p.timbre, v.p.cutoff]; s.set("timbre", 200); seen.held = v.p.timbre; },
     400: (_, v) => { seen.next = [v.p.timbre, v.p.cutoff]; },
-    800: (s, v) => { seen.again = v.p.timbre; s.stop(); seen.stopped = [v.p.timbre, v.p.cutoff]; },
+    800: (s, v) => { seen.again = v.p.timbre; s.stop(); seen.stopped = v.p.timbre; },
+    1200: (_, v) => { seen.silent = [v.p.timbre, v.p.cutoff]; }, // the release is over
   } });
-  assert.deepEqual(seen, { locked: [900, 300], held: 900, next: [200, PARAMS.cutoff.def], again: 900, stopped: [200, PARAMS.cutoff.def] });
+  assert.deepEqual(seen, { locked: [900, 300], held: 900, next: [200, PARAMS.cutoff.def], again: 900, stopped: 900, silent: [200, PARAMS.cutoff.def] });
+  for (const start of [(v) => v.midi(0x90, 64, 100), (v) => v.set("drone", 1)]) {
+    run({ steps, at: { 100: (s, v) => { s.stop(); start(v); }, 101: (_, v) => { seen.key = v.p.timbre; } } });
+    assert.equal(seen.key, PARAMS.timbre.def); // new sounds do not get the lock
+  }
 });
 
 test("pattern and tempo changes while playing are safe", () => {

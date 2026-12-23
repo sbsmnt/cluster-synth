@@ -8,14 +8,16 @@ import { zip } from "./zip.js";
 export const LETTERS = "ABCD";
 const SILENT = 1 / 32768, TAIL = 3 * rate;
 export const stepFrames = (bpm) => (rate * 15) / bpm;
+/** Raises (or lowers) the peak to -1 dBFS, or keeps the live level and only prevents clipping. */
+export const levelTo = (top, normalize) => (normalize ? 10 ** (-1 / 20) / top : Math.min(1, 0.999 / top));
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Steps as the sequencer plays them: scale degrees become MIDI notes. */
 export const playable = (steps, { root, octave }, scale) =>
   steps.map((s) => s && { ...s, note: midiNote(root, octave, scale, s.d) });
 
-function newVoice(params) {
-  const voice = new ClusterVoice();
+export function newVoice(params) {
+  const voice = new ClusterVoice({ soft: true });
   for (const id in params) voice.set(id, params[id]);
   return voice;
 }
@@ -59,17 +61,36 @@ export async function bounce(params, patterns, { swing = 0, tail = false, progre
   return loop;
 }
 
-export async function patternWav(project, scale, { slots, bits = 16, tail = false, bpm = project.params.bpm, progress } = {}) {
+const wavName = (project, slots, bpm, tail) =>
+  `${safeName(project.title)}-${slots.map((i) => LETTERS[i]).join("")}-${bpm}bpm-${tail ? "Tail" : "Loop"}.wav`;
+
+export async function patternWav(project, scale, { slots, bits = 16, tail = false, normalize = true, bpm = project.params.bpm, progress } = {}) {
   const { params, song } = project;
   const audio = await bounce({ ...params, bpm }, slots.map((i) => playable(song.slots[i].steps, song, scale)), { swing: song.swing, tail, progress });
   const top = peak([audio]);
   if (top < SILENT) throw new Error("The export is silent. Check the steps, Gain and Cutoff.");
   return {
-    data: wav([audio], bits, top > 1 ? 0.999 / top : 1),
-    filename: `${safeName(project.title)}-${slots.map((i) => LETTERS[i]).join("")}-${bpm}bpm-${tail ? "Tail" : "Loop"}.wav`,
+    data: wav([audio], bits, levelTo(top, normalize)),
+    filename: wavName(project, slots, bpm, tail),
     duration: audio.length / rate,
     loop: !tail,
   };
+}
+
+/** One file per pattern, in a ZIP. Each is rendered on its own, so each one loops by itself. */
+export async function patternWavs(project, scale, { slots, bits = 16, tail = false, normalize = true, bpm = project.params.bpm, progress = () => {} }) {
+  const { song } = project, title = safeName(project.title), params = { ...project.params, bpm };
+  const takes = [], skipped = [], files = {};
+  for (const [i, slot] of slots.entries()) {
+    const audio = await bounce(params, [playable(song.slots[slot].steps, song, scale)], { swing: song.swing, tail, progress: (part) => progress((i + part) / slots.length) });
+    if (peak([audio]) < SILENT) skipped.push(LETTERS[slot]);
+    else takes.push({ slot, audio });
+  }
+  if (!takes.length) throw new Error("The export is silent. Check the steps, Gain and Cutoff.");
+  // One gain for all of them, so the patterns keep their balance.
+  const top = Math.max(...takes.map(({ audio }) => peak([audio]))), gain = levelTo(top, normalize);
+  for (const { slot, audio } of takes) files[`${title}/${wavName(project, [slot], bpm, tail)}`] = wav([audio], bits, gain);
+  return { data: zip(files), filename: `${title}-Patterns-${bpm}bpm-${tail ? "Tail" : "Loop"}.zip`, count: takes.length, skipped };
 }
 
 /** The notes a sample pack holds, plus one entry for each distinct set of locks. */
@@ -116,7 +137,7 @@ export async function samplePack(project, scale, { slots, notes, locks, hold = 4
     const label = [String(i + 1).padStart(2, "0"), NOTE_NAMES[item.note % 12] + (Math.floor(item.note / 12) - 1), item.at].filter(Boolean).join("-");
     const audio = shot(params, item, hold), top = peak([audio]);
     if (top < SILENT) skipped.push(label);
-    else files[`${title}/${label}-${title}.wav`] = wav([audio], bits, normalize ? 10 ** (-1 / 20) / top : Math.min(1, 0.999 / top));
+    else files[`${title}/${label}-${title}.wav`] = wav([audio], bits, levelTo(top, normalize));
   }
   const count = Object.keys(files).length;
   if (!count) throw new Error("Every note is silent. Check Gain and Cutoff.");

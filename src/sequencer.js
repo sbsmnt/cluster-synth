@@ -29,6 +29,7 @@ export class Sequencer {
     this.hits = []; // retriggers still to come: { wait, v }
     this.base = {}; // the panel's value of each lockable parameter
     this.locked = new Set();
+    this.unlock = false; // stopped, but the last note is still ringing with its locks
     for (const id of LOCKABLE) this.base[id] = voice.p[id];
   }
 
@@ -70,7 +71,7 @@ export class Sequencer {
     this.ticks = [];
     this.queue = [];
     this.#release();
-    this.#lock({});
+    this.unlock = true;
   }
 
   // Two steps are twelve ticks. MIDI clock itself stays straight under swing.
@@ -86,6 +87,7 @@ export class Sequencer {
   }
 
   #lock(locks) {
+    this.unlock = false;
     for (const id of LOCKABLE) {
       if (id in locks) {
         this.locked.add(id);
@@ -96,6 +98,8 @@ export class Sequencer {
 
   /** Call once before each block is rendered. */
   tick() {
+    // A held key is a new note, and Drone never ends: both should have the sound of the panel.
+    if (this.unlock && (this.voice.silent || this.voice.order.length || this.voice.p.drone)) this.#lock({});
     if (!this.playing) return;
     const half = BLOCK / 2; // round to the nearest block
     if (this.off < half) this.#release();

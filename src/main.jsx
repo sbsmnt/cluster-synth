@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "motion/react";
-import { ClipboardPaste, Copy, Dices, FolderOpen, Play, Redo2, RotateCcw, Square, Trash2, Undo2 } from "lucide-react";
+import { ClipboardPaste, Copy, Dices, Play, Redo2, RotateCcw, Square, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NumberInput } from "@/components/ui/number-input";
@@ -11,15 +11,17 @@ import { Toggle, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle";
 import "@fontsource-variable/space-grotesk/index.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./app.css";
+import { Header } from "./appearance.jsx";
 import { Audio } from "./audio.js";
-import { DESTINATIONS, ParamKnob, Pick, SHAPES, SYNCS, listed } from "./controls.jsx";
+import { DESTINATIONS, Explained, ParamKnob, Pick, SHAPES, SYNCS, listed } from "./controls.jsx";
 import { Keyboard } from "./keyboard.jsx";
 import { NOTE_NAMES, SCALES, STYLES, generate, midiNote, noteName, remap, topDegree } from "./melody.js";
 import { ExportDialog } from "./export.jsx";
 import { MidiDevices } from "./midi.jsx";
+import { ProjectsDialog } from "./projects.jsx";
 import { NoteGrid } from "./note-grid.jsx";
 import { Scope } from "./scope.jsx";
-import { LENGTHS, SLOTS, defaultParams, load, readProject, resize, save, useSong, withSteps } from "./song.js";
+import { LENGTHS, SLOTS, defaultParams, load, resize, save, useSong, withSteps } from "./song.js";
 import { StepDetails } from "./step-details.jsx";
 import { Sync } from "./sync.js";
 
@@ -27,10 +29,22 @@ const audio = new Audio(), sync = new Sync(audio), saved = load();
 const names = (list) => list.map((name) => [name, name]);
 const styleRows = Object.entries(STYLES).map(([name, s]) => [name, name, `${s.bpm} BPM. ${s.text}`]);
 
-function Amount({ label, value, set }) {
+const HELP = {
+  style: ["Sets the rhythm and how the melody tends to move. Notes always come from the chosen key and scale.",
+    "Changing any setting here reshapes the last generated melody. Once you edit the notes yourself, only Generate replaces them."],
+  density: ["How many notes play. Low keeps mostly the main beats and leaves space. High fills the gaps between them."],
+  motion: ["How far the melody travels. Low repeats notes and moves in small steps. High jumps further and repeats less."],
+  variation: ["How much later bars differ from the first. At 0% each bar repeats it, apart from a possible change to the last note.",
+    "It needs 32 steps or more, since 16 steps are a single bar."],
+  range: ["How far above the root note the melody can reach. The Octave setting at the top moves everything up or down."],
+  tempo: ["When on, choosing a style or pressing Generate also sets the tempo typical of that style. Turn it off to keep your own.",
+    "While following a MIDI clock, the clock decides the tempo."],
+};
+
+function Amount({ label, help, value, set }) {
   return (
     <div className="amount">
-      <span>{label}</span><output>{value}%</output>
+      <Explained name={label} help={help}><span>{label}</span></Explained><output>{value}%</output>
       <Slider aria-label={label} value={[value]} formatValue={(v) => `${v}%`} onValueChange={([v]) => set(v)} />
     </div>
   );
@@ -41,7 +55,7 @@ function App() {
   const { route, tempo, message } = useSyncExternalStore(sync.subscribe, () => sync.state), following = route.startsWith("in:");
   const [params, setParams] = useState(saved.params), [gen, setGen] = useState(saved.gen);
   const { song, edit, show, replace, undo, redo, canUndo, canRedo } = useSong(saved.song);
-  const [title, setTitle] = useState(saved.title), [replaced, setReplaced] = useState(null), picker = useRef(null);
+  const [title, setTitle] = useState(saved.title), [replaced, setReplaced] = useState(null);
   const [page, setPage] = useState(0), [follow, setFollow] = useState(true);
   const [details, setDetails] = useState(null), [copied, setCopied] = useState(null), [midiLit, setMidiLit] = useState([]);
   // The pattern the generator last wrote. While it is untouched, its controls reshape it.
@@ -124,18 +138,9 @@ function App() {
     setPage(0);
     setDetails(null);
   }
-  async function openProject(e) {
-    const [file] = e.target.files;
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const project = readProject(await file.text());
-      setReplaced({ title, params, song, gen });
-      restore(project);
-      sync.say("");
-    } catch {
-      sync.say(`${file.name} is not a Cluster project, or it is damaged.`);
-    }
+  function openProject(project) {
+    setReplaced({ title, params, song, gen });
+    restore(project);
   }
   const knobs = (ids, size) => ids.map((id) => <ParamKnob key={id} id={id} params={params} set={set} size={size} />);
   const pick = (id, label, options) => <Pick label={label} value={params[id]} options={listed(options)} onChange={(v) => set(id, +v)} />;
@@ -143,19 +148,16 @@ function App() {
 
   return (
     <div className="app">
-      <header className="top">
-        <h1>cluster</h1>
-        <i className="hatch" aria-hidden="true" />
+      <Header project={title.trim() || "Untitled project"}>
         <MidiDevices audio={audio} sync={sync} onLit={setMidiLit} />
-        <input ref={picker} hidden type="file" accept=".json,application/json" aria-label="Project file" onChange={openProject} />
-        <Button variant="outline" size="sm" onClick={() => picker.current.click()}><FolderOpen />Open</Button>
+        <ProjectsDialog project={{ title, params, song, gen }} onTitle={setTitle} onOpen={openProject} />
         <ExportDialog project={{ title, params, song, gen }} bpm={bpm} onTitle={setTitle} />
-      </header>
+      </Header>
       {status === "failed" && <p role="alert" className="alert">Audio could not start. {error}</p>}
       {message && <p role="alert" className="alert">{message}</p>}
       {replaced && (
         <p role="status" className="alert opened">
-          Opened {title || "project"}.
+          Now working on {title || "Untitled"}.
           <Button size="sm" variant="outline" onClick={() => { restore(replaced); setReplaced(null); }}>Go back to {replaced.title || "the last one"}</Button>
           <Button size="sm" variant="ghost" onClick={() => setReplaced(null)}>Dismiss</Button>
         </p>
@@ -210,13 +212,13 @@ function App() {
         </div>
 
         <div className="generator" role="group" aria-label="Melody generator">
-          <Pick label="Style" className="wide" value={gen.style} options={styleRows} onChange={(style) => setOption({ style })} />
-          <Amount label="Density" value={gen.density} set={(density) => setOption({ density })} />
-          <Amount label="Motion" value={gen.motion} set={(motion) => setOption({ motion })} />
-          <Amount label="Variation" value={gen.variation} set={(variation) => setOption({ variation })} />
-          <Pick label="Range" value={gen.range} options={[[1, "1 octave"], [2, "2 octaves"]]} onChange={(v) => setOption({ range: +v })} />
+          <Pick label="Style" help={HELP.style} className="wide" value={gen.style} options={styleRows} onChange={(style) => setOption({ style })} />
+          <Amount label="Density" help={HELP.density} value={gen.density} set={(density) => setOption({ density })} />
+          <Amount label="Motion" help={HELP.motion} value={gen.motion} set={(motion) => setOption({ motion })} />
+          <Amount label="Variation" help={HELP.variation} value={gen.variation} set={(variation) => setOption({ variation })} />
+          <Pick label="Range" help={HELP.range} value={gen.range} options={[[1, "1 octave"], [2, "2 octaves"]]} onChange={(v) => setOption({ range: +v })} />
           <Field className="pick check">
-            <FieldLabel>Style tempo</FieldLabel>
+            <Explained name="Style tempo" help={HELP.tempo}><FieldLabel>Style tempo</FieldLabel></Explained>
             <Switch checked={gen.tempo} onCheckedChange={(tempo) => setOption({ tempo })} />
           </Field>
           <Button onClick={roll}><Dices />Generate</Button>

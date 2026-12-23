@@ -5,7 +5,7 @@ import { Sequencer } from "./sequencer.js";
 class ClusterProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.voice = new ClusterVoice();
+    this.voice = new ClusterVoice({ soft: true });
     this.run = 0; // tells messages of this playback from late ones of the last
     this.now = 0;
     this.sequencer = new Sequencer(
